@@ -1,0 +1,2541 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <title>New Tab</title>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="preconnect" href="https://www.google.com" />
+        <link rel="preconnect" href="https://ac.search.naver.com" />
+        <link rel="preload" href="./wallpapers/ba_pv5.mp4" as="video" />
+
+        <link
+            rel="icon"
+            href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>?&#xFE0F;</text></svg>"
+        />
+        <link rel="icon" href="./icon.svg" />
+
+        <style>
+            /* === Design tokens === */
+            :root {
+                --r-sm: 12px;
+                --r-md: 16px;
+                --r-lg: 20px;
+                --r-xl: 24px;
+
+                --glass-bg: rgba(0, 0, 0, 0.1);
+                --glass-border: rgba(255, 255, 255, 0.15);
+                --glass-blur: blur(12px) saturate(140%);
+
+                --surface-hover: rgba(255, 255, 255, 0.12);
+                --surface-active: rgba(255, 255, 255, 0.28);
+                --surface-active-border: rgba(120, 200, 255, 0.55);
+
+                --text-primary: #fff;
+                --text-muted: rgba(255, 255, 255, 0.65);
+                --text-subtle: rgba(255, 255, 255, 0.45);
+
+                --accent-ring: rgba(120, 200, 255, 0.65);
+                --accent-ring-offset: 3px;
+
+                --font-ui: 'Inter', 'Geist', -apple-system, BlinkMacSystemFont,
+                    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+                --font-mono: 'JetBrains Mono', 'Geist Mono', 'SF Mono',
+                    'Cascadia Code', Menlo, Consolas, ui-monospace, monospace;
+            }
+
+            html {
+                background-color: #efeff4;
+            }
+
+            * {
+                box-sizing: border-box;
+                font-family: var(--font-ui);
+            }
+
+            ::selection,
+            ::-webkit-selection {
+                background-color: rgba(0, 0, 0, 0.15);
+            }
+
+            #opened {
+                width: 100%;
+                min-height: 100vh;
+                min-height: 100dvh;
+                margin: 0;
+                padding: 0 16px;
+            }
+
+            #bg,
+            #overlay {
+                position: fixed;
+                z-index: -2;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100vh;
+                height: 100dvh;
+                min-height: 100vh;
+                min-height: 100svh;
+            }
+
+            #bg {
+                object-fit: cover;
+                object-position: center 72%;
+            }
+
+            #overlay {
+                z-index: -1;
+                background: radial-gradient(
+                    circle,
+                    rgba(0, 0, 0, 0.1875) 0%,
+                    rgba(0, 0, 0, 0) 50%
+                );
+            }
+
+            #app {
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-self: center;
+                width: 100%;
+                max-width: 620px;
+                min-height: 100vh;
+                min-height: 100dvh;
+                margin: 0 auto;
+                padding: 16px 0 max(112px, calc(52px + env(safe-area-inset-bottom))) 0;
+            }
+
+            /* === Greeting === */
+            #greeting {
+                position: relative;
+                z-index: 1;
+                text-align: center;
+                font-size: 18px;
+                font-weight: 400;
+                color: var(--text-muted);
+                margin: 0 0 4px;
+                user-select: none;
+                pointer-events: none;
+                letter-spacing: 0.01em;
+                text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+            }
+
+            /* === Clock === */
+            #time {
+                position: relative;
+                z-index: 1;
+                margin: 0 0 8px;
+                width: 100%;
+                text-align: center;
+                font-size: 120px;
+                line-height: 0.95;
+                font-weight: 600;
+                font-family: var(--font-mono);
+                font-variant-numeric: tabular-nums slashed-zero;
+                opacity: 0.9;
+                color: #fff;
+                user-select: none;
+                -webkit-user-drag: none;
+                pointer-events: none;
+                text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+            }
+
+            #search {
+                position: relative;
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                width: 100%;
+                height: 56px;
+                color: #fff;
+                border: 1px solid var(--glass-border);
+                background-color: var(--glass-bg);
+                backdrop-filter: var(--glass-blur);
+                border-radius: var(--r-xl);
+                overflow: hidden;
+            }
+
+            #search svg {
+                width: 24px;
+                height: 24px;
+            }
+
+            #search > .icon {
+                color: currentColor;
+                margin: 0 12px 0 16px;
+            }
+
+            #search > .input {
+                display: flex;
+                flex: 1;
+                height: inherit;
+                font-weight: 400;
+                padding: 0;
+                color: currentColor;
+                appearance: none;
+                font-size: 24px;
+                background-color: transparent;
+                border: 0;
+                outline: none;
+                user-select: none;
+            }
+
+            #search > .input::placeholder {
+                color: #fff;
+                font-weight: 400;
+            }
+
+            /* Cmd/Ctrl+K hint chip */
+            #search-kbd-hint {
+                font-family: var(--font-mono);
+                font-size: 11px;
+                font-weight: 500;
+                color: var(--text-muted);
+                background: rgba(255, 255, 255, 0.1);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 6px;
+                padding: 2px 6px;
+                margin-right: 8px;
+                white-space: nowrap;
+                pointer-events: none;
+                transition: opacity 0.15s ease-out;
+                user-select: none;
+                flex-shrink: 0;
+            }
+
+            #search-kbd-hint.kbd-hint-hidden {
+                opacity: 0;
+            }
+
+            #search > .submit {
+                appearance: none;
+                width: 56px;
+                height: 56px;
+                padding: 0;
+                color: currentColor;
+                background-color: transparent;
+                border: 0;
+                outline: none;
+                transition:
+                    color 0.15s ease-out,
+                    background-color 0.15s ease-out;
+                cursor: pointer;
+            }
+
+            #search > .submit:hover,
+            #search > .submit:focus-visible {
+                background-color: var(--surface-hover);
+            }
+
+            #status {
+                position: relative;
+                z-index: 1;
+                display: flex;
+                flex-direction: row;
+                justify-content: center;
+                gap: 16px;
+                width: 100%;
+                min-height: 28px;
+                margin: 0 0 10px;
+                color: #fff;
+                user-select: none;
+                appearance: none;
+                background-color: transparent;
+                border: 0;
+                cursor: pointer;
+            }
+
+            .status {
+                display: flex;
+                flex-direction: row;
+                justify-content: center;
+                align-items: center;
+                font-size: 18px;
+                font-weight: 400;
+                margin: 0;
+                cursor: default;
+                user-select: none;
+                -webkit-user-drag: none;
+                pointer-events: none;
+                text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+            }
+
+            #status > .status > span {
+                margin-left: 4px;
+            }
+
+            #suggestion {
+                position: absolute;
+                z-index: 10;
+                display: none;
+                flex-direction: column;
+                width: 100%;
+                max-height: calc(50vh - 64px);
+                color: #fff;
+                gap: 4px;
+                margin-top: 8px;
+                padding: 8px 44px;
+                border: 1px solid var(--glass-border);
+                background-color: rgba(0, 0, 0, 0.125);
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+                backdrop-filter: var(--glass-blur);
+                border-radius: var(--r-xl);
+                overflow-y: auto;
+            }
+
+            .-custom-scrollbar::-webkit-scrollbar {
+                width: 0.75vw;
+                background-color: transparent;
+            }
+
+            .-custom-scrollbar::-webkit-scrollbar-thumb {
+                background-color: rgba(255, 255, 255, 0.375);
+                border-radius: 99px;
+            }
+
+            .suggest {
+                width: 100%;
+                color: #fff;
+                font-size: 21px;
+                font-weight: 400;
+                text-decoration: none;
+                gap: 4px;
+                padding: 8px 8px;
+                border-radius: var(--r-md);
+                border: 1px solid transparent;
+                outline: none;
+                transition:
+                    background-color 0.12s ease-out,
+                    border-color 0.12s ease-out;
+                cursor: pointer;
+            }
+
+            .suggest:hover,
+            .suggest:focus-visible {
+                background-color: rgba(255, 255, 255, 0.125);
+            }
+
+            .suggest:hover {
+                border-color: var(--glass-border);
+            }
+
+            .suggest:focus-visible {
+                border-color: #fff;
+                outline: 2px solid var(--accent-ring);
+                outline-offset: var(--accent-ring-offset);
+            }
+
+            #engine {
+                position: relative;
+                margin-top: 8px;
+            }
+
+            #shortcuts {
+                position: absolute;
+                width: 100%;
+                margin-top: 12px;
+            }
+
+            #pin,
+            #tools {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, 44px);
+                gap: 8px;
+                user-select: none;
+            }
+
+            #pin > a,
+            #pin > button,
+            .pin-item > a,
+            #tools > button,
+            .tool-action,
+            .task-remove {
+                position: relative;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                color: white;
+                width: 44px;
+                height: 44px;
+                padding: 0;
+                border-radius: var(--r-lg);
+                background-color: var(--glass-bg);
+                border: 1px solid var(--glass-border);
+                backdrop-filter: var(--glass-blur);
+                transition:
+                    transform 0.125s ease-out,
+                    background-color 0.125s ease-out,
+                    border-color 0.125s ease-out,
+                    box-shadow 0.125s ease-out;
+                appearance: none;
+                cursor: pointer;
+                text-decoration: none;
+            }
+
+            #tools {
+                grid-template-columns: repeat(1, 44px);
+                margin-top: 8px;
+            }
+
+            /* Active tool: stronger selected state */
+            .tool-active {
+                background-color: var(--surface-active) !important;
+                border-color: var(--surface-active-border) !important;
+                box-shadow: 0 0 0 1px var(--surface-active-border),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+            }
+
+            .pin-item {
+                position: relative;
+                width: 44px;
+                height: 44px;
+            }
+
+            /* Prevent any child element from starting a native browser drag
+               (favicon image-drag, link URL-drag) that would block our custom reorder. */
+            .pin-item * {
+                -webkit-user-drag: none;
+                user-select: none;
+            }
+
+            /* Calmer hover: scale 1.08 instead of 1.2, accessible focus ring */
+            #pin > a:hover,
+            #pin > button:hover,
+            .pin-item > a:hover,
+            #tools > button:hover,
+            .tool-action:hover,
+            .task-remove:hover {
+                transform: scale(1.08);
+                background-color: var(--surface-hover);
+            }
+
+            #pin > a:focus-visible,
+            #pin > button:focus-visible,
+            .pin-item > a:focus-visible,
+            #tools > button:focus-visible,
+            .tool-action:focus-visible,
+            .task-remove:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: var(--accent-ring-offset);
+                transform: scale(1.08);
+            }
+
+            #pin > a > svg,
+            #pin > button > svg,
+            .pin-item > a > svg,
+            #tools > button > svg,
+            .tool-action > svg,
+            .task-remove > svg,
+            .pin-favicon {
+                position: absolute;
+                width: 24px;
+                height: 24px;
+            }
+
+            #pin > a > svg,
+            #pin > button > svg,
+            .pin-item > a > svg,
+            #tools > button > svg,
+            .tool-action > svg {
+                padding: 2px;
+            }
+
+            .pin-favicon {
+                border-radius: 6px;
+                object-fit: contain;
+            }
+
+            /* Remove button (top-right) */
+            .pin-remove {
+                position: absolute;
+                top: -7px;
+                right: -7px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 18px;
+                height: 18px;
+                padding: 0;
+                color: #111;
+                background-color: rgba(255, 255, 255, 0.9);
+                border: 0;
+                border-radius: 50%;
+                opacity: 0;
+                transform: scale(0.75);
+                transition:
+                    opacity 0.12s ease-out,
+                    transform 0.12s ease-out;
+                cursor: pointer;
+                z-index: 2;
+            }
+
+            .pin-remove > svg {
+                width: 11px;
+                height: 11px;
+            }
+
+            /* Edit button (top-left) — mirrors remove */
+            .pin-edit {
+                position: absolute;
+                top: -7px;
+                left: -7px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 18px;
+                height: 18px;
+                padding: 0;
+                color: #111;
+                background-color: rgba(255, 255, 255, 0.9);
+                border: 0;
+                border-radius: 50%;
+                opacity: 0;
+                transform: scale(0.75);
+                transition:
+                    opacity 0.12s ease-out,
+                    transform 0.12s ease-out;
+                cursor: pointer;
+                z-index: 2;
+            }
+
+            .pin-edit > svg {
+                width: 11px;
+                height: 11px;
+            }
+
+            /* Long-press reveals buttons — controlled by .pin-actions-visible class */
+            .pin-item.pin-actions-visible > .pin-remove,
+            .pin-item.pin-actions-visible > .pin-edit {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            .pin-remove:hover,
+            .pin-remove:focus-visible,
+            .pin-edit:hover,
+            .pin-edit:focus-visible {
+                opacity: 1 !important;
+                transform: scale(1.12) !important;
+            }
+
+            /* Drag-and-drop states */
+            /* Add pin button: dashed border affordance */
+            .pin-add {
+                border-style: dashed !important;
+                cursor: default;
+            }
+
+            .pin-dragging {
+                opacity: 0.5;
+                transform: scale(1.08);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+                z-index: 10;
+                cursor: grabbing;
+            }
+
+            .pin-drag-over > a {
+                box-shadow: 0 0 0 2px var(--accent-ring), 0 4px 16px rgba(0, 0, 0, 0.3);
+                border-color: var(--accent-ring) !important;
+            }
+
+            .task-dragging {
+                opacity: 0.5;
+                transform: scale(1.02);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+                z-index: 10;
+                cursor: grabbing;
+            }
+
+            .task-drag-over {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            #quick-panel {
+                display: none;
+                width: 100%;
+                margin-top: 8px;
+                padding: 12px;
+                color: #fff;
+                border: 1px solid var(--glass-border);
+                background-color: rgba(0, 0, 0, 0.14);
+                box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
+                backdrop-filter: var(--glass-blur);
+                border-radius: var(--r-xl);
+            }
+
+            #quick-panel.-open {
+                display: block;
+            }
+
+            .quick-view {
+                display: none;
+                gap: 8px;
+            }
+
+            .quick-view.-open {
+                display: grid;
+            }
+
+            .quick-row {
+                display: grid;
+                grid-template-columns: 1fr 44px;
+                gap: 8px;
+            }
+
+            .quick-actions {
+                display: flex;
+                gap: 8px;
+            }
+
+            .tool-input,
+            .tool-select,
+            .tool-textarea {
+                width: 100%;
+                color: #fff;
+                border: 1px solid var(--glass-border);
+                background-color: rgba(0, 0, 0, 0.12);
+                border-radius: var(--r-md);
+                outline: none;
+                transition: border-color 0.12s ease-out;
+            }
+
+            .tool-input,
+            .tool-select {
+                height: 44px;
+                padding: 0 14px;
+                font-size: 16px;
+            }
+
+            .tool-select > option {
+                color: #111;
+            }
+
+            .tool-textarea {
+                min-height: 116px;
+                padding: 12px 14px;
+                resize: vertical;
+                font-size: 16px;
+                line-height: 1.45;
+            }
+
+            .tool-input::placeholder,
+            .tool-textarea::placeholder {
+                color: rgba(255, 255, 255, 0.72);
+            }
+
+            .tool-input:focus,
+            .tool-select:focus,
+            .tool-textarea:focus {
+                border-color: rgba(255, 255, 255, 0.6);
+                outline: 2px solid var(--accent-ring);
+                outline-offset: var(--accent-ring-offset);
+            }
+
+            .icon-preview {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 44px;
+                height: 44px;
+                color: #fff;
+                border: 1px solid var(--glass-border);
+                background-color: rgba(0, 0, 0, 0.12);
+                border-radius: var(--r-md);
+                overflow: hidden;
+            }
+
+            .icon-preview > img {
+                width: 28px;
+                height: 28px;
+                object-fit: contain;
+            }
+
+            .range-row {
+                display: grid;
+                grid-template-columns: 44px 1fr;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .range-row > .tool-action {
+                cursor: default;
+                pointer-events: none;
+            }
+
+            .tool-range {
+                width: 100%;
+                accent-color: #fff;
+            }
+
+            .task-item {
+                display: grid;
+                grid-template-columns: 20px 20px 1fr 32px;
+                align-items: center;
+                gap: 8px;
+                min-height: 36px;
+                padding: 4px 6px;
+                border-radius: var(--r-sm);
+                background-color: rgba(255, 255, 255, 0.08);
+                cursor: default;
+                transition:
+                    background-color 0.12s ease-out,
+                    box-shadow 0.12s ease-out;
+            }
+
+            .task-handle {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: var(--text-subtle);
+                cursor: grab;
+                font-size: 14px;
+                user-select: none;
+                -webkit-user-drag: none;
+            }
+
+            .task-handle:active {
+                cursor: grabbing;
+            }
+
+            .task-item:hover {
+                background-color: rgba(255, 255, 255, 0.11);
+            }
+
+            .task-item > span {
+                min-width: 0;
+                overflow-wrap: anywhere;
+                font-size: 16px;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+            }
+
+            .task-item.-done > span {
+                opacity: 0.58;
+                text-decoration: line-through;
+            }
+
+            .task-remove {
+                width: 32px;
+                height: 32px;
+                border-radius: var(--r-sm);
+                background-color: transparent;
+                opacity: 0;
+                transform: scale(0.75);
+                transition:
+                    opacity 0.12s ease-out,
+                    transform 0.12s ease-out;
+            }
+
+            .task-remove > svg {
+                width: 16px;
+                height: 16px;
+            }
+
+            .task-item.task-actions-visible > .task-remove {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            .task-remove:hover,
+            .task-remove:focus-visible {
+                opacity: 1 !important;
+                transform: scale(1.08) !important;
+            }
+
+            /* Settings panel label */
+            .settings-label {
+                font-size: 12px;
+                font-weight: 500;
+                color: var(--text-muted);
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                margin-bottom: 2px;
+                padding: 0 2px;
+            }
+
+            .settings-section-title {
+                font-size: 11px;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: var(--text-muted);
+                margin: 12px 0 6px;
+                padding: 0 2px;
+            }
+
+            .settings-tabs {
+                display: flex;
+                gap: 4px;
+                padding: 2px;
+                margin-bottom: 12px;
+                background-color: rgba(0, 0, 0, 0.18);
+                border: 1px solid var(--glass-border);
+                border-radius: var(--r-md);
+                overflow-x: auto;
+            }
+
+            .settings-tab {
+                flex: 1;
+                min-width: max-content;
+                appearance: none;
+                padding: 7px 12px;
+                font-size: 13px;
+                font-weight: 500;
+                color: var(--text-muted);
+                background-color: transparent;
+                border: 1px solid transparent;
+                border-radius: calc(var(--r-md) - 4px);
+                cursor: pointer;
+                transition: background-color 0.12s ease-out, color 0.12s ease-out, border-color 0.12s ease-out;
+                white-space: nowrap;
+                user-select: none;
+            }
+
+            .settings-tab:hover {
+                color: #fff;
+                background-color: var(--surface-hover);
+            }
+
+            .settings-tab[aria-selected="true"] {
+                color: #fff;
+                background-color: var(--surface-active);
+                border-color: var(--accent-ring);
+            }
+
+            .settings-tab:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            .settings-section {
+                display: none;
+                gap: 8px;
+            }
+
+            .settings-section.-active {
+                display: grid;
+            }
+
+            .settings-section + .settings-section {
+                padding-top: 0;
+                border-top: 0;
+            }
+
+            [data-view-panel="settings"] {
+                max-height: min(70vh, 600px);
+                overflow-y: auto;
+                padding-right: 4px;
+            }
+
+            .settings-actions {
+                display: flex;
+                gap: 8px;
+            }
+
+            .tool-action-labeled {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                height: 44px;
+                padding: 0 14px;
+                color: #fff;
+                border: 1px solid var(--glass-border);
+                background-color: rgba(0, 0, 0, 0.12);
+                border-radius: var(--r-md);
+                font-size: 15px;
+                font-weight: 500;
+                cursor: pointer;
+                transition:
+                    background-color 0.12s ease-out,
+                    border-color 0.12s ease-out;
+                appearance: none;
+            }
+
+            .tool-action-labeled:hover {
+                background-color: var(--surface-hover);
+                border-color: rgba(255, 255, 255, 0.3);
+            }
+
+            .tool-action-labeled:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: var(--accent-ring-offset);
+            }
+
+            .tool-action-labeled > svg {
+                width: 18px;
+                height: 18px;
+                flex-shrink: 0;
+            }
+
+            .input-search-element {
+                position: relative;
+                aspect-ratio: 1;
+                height: 100%;
+            }
+
+            .input-search-element-inner {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                height: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .input-search-element-inner .pin-favicon {
+                position: static;
+            }
+
+            .transition {
+                transition:
+                    opacity 0.15s ease-out,
+                    transform 0.15s ease-out;
+            }
+
+            .fade-out-up {
+                opacity: 0;
+                transform: translateY(-16px);
+            }
+
+            .fade-out-down {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+
+            .p-0\.5 {
+                padding: 0.125rem;
+            }
+
+            #weather-icon {
+                width: 24px;
+                height: 24px;
+            }
+
+            #weather-icon > svg {
+                padding: 0.125rem;
+            }
+
+            /* === Keyboard shortcuts modal === */
+            #shortcuts-modal {
+                position: fixed;
+                inset: 0;
+                z-index: 100;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: rgba(0, 0, 0, 0.45);
+                backdrop-filter: blur(4px);
+                padding: 16px;
+            }
+
+            #shortcuts-modal[hidden] {
+                display: none;
+            }
+
+            .shortcuts-dialog {
+                position: relative;
+                width: 100%;
+                max-width: 520px;
+                max-height: 80vh;
+                overflow-y: auto;
+                color: #fff;
+                background: rgba(12, 14, 18, 0.82);
+                border: 1px solid var(--glass-border);
+                backdrop-filter: blur(24px) saturate(160%);
+                border-radius: var(--r-xl);
+                padding: 24px;
+                box-shadow: 0 8px 48px rgba(0, 0, 0, 0.5);
+            }
+
+            .shortcuts-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 20px;
+            }
+
+            .shortcuts-title {
+                font-size: 17px;
+                font-weight: 600;
+                letter-spacing: 0.01em;
+            }
+
+            .shortcuts-close {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 28px;
+                height: 28px;
+                padding: 0;
+                color: var(--text-muted);
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 8px;
+                cursor: pointer;
+                transition:
+                    background-color 0.12s ease-out,
+                    color 0.12s ease-out;
+            }
+
+            .shortcuts-close:hover {
+                background: var(--surface-hover);
+                color: #fff;
+            }
+
+            .shortcuts-close:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+                color: #fff;
+            }
+
+            .shortcuts-close > svg {
+                width: 16px;
+                height: 16px;
+            }
+
+            .shortcuts-section-title {
+                font-size: 11px;
+                font-weight: 600;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: var(--text-subtle);
+                margin: 0 0 8px;
+            }
+
+            .shortcuts-section + .shortcuts-section {
+                margin-top: 20px;
+                padding-top: 20px;
+                border-top: 1px solid var(--glass-border);
+            }
+
+            .shortcuts-list {
+                display: grid;
+                gap: 6px;
+            }
+
+            .shortcut-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+            }
+
+            .shortcut-desc {
+                font-size: 14px;
+                color: var(--text-muted);
+                min-width: 0;
+            }
+
+            .shortcut-keys {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+
+            .shortcut-keys kbd {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-family: var(--font-mono);
+                font-size: 12px;
+                font-weight: 500;
+                color: var(--text-primary);
+                background: rgba(255, 255, 255, 0.1);
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-bottom-width: 2px;
+                border-radius: 5px;
+                padding: 2px 7px;
+                min-width: 24px;
+                white-space: nowrap;
+            }
+
+            .shortcut-keys .sep {
+                font-size: 11px;
+                color: var(--text-subtle);
+            }
+
+            /* === Focus mode === */
+            body.-focus-mode #status,
+            body.-focus-mode #shortcuts,
+            body.-focus-mode #greeting {
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s ease-out;
+            }
+
+            #status,
+            #shortcuts,
+            #greeting {
+                transition: opacity 0.3s ease-out;
+            }
+
+            /* Focus mode exit button (#9) */
+            #focus-exit {
+                position: fixed;
+                top: max(16px, calc(16px + env(safe-area-inset-top)));
+                right: max(16px, calc(16px + env(safe-area-inset-right)));
+                z-index: 60;
+                width: 36px;
+                height: 36px;
+                padding: 0;
+                border-radius: 50%;
+                background-color: rgba(0, 0, 0, 0.32);
+                border: 1px solid var(--glass-border);
+                backdrop-filter: var(--glass-blur);
+                color: #fff;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s ease-out, transform 0.125s ease-out;
+            }
+
+            body.-focus-mode #focus-exit {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+            #focus-exit:hover {
+                transform: scale(1.1);
+                background-color: rgba(0, 0, 0, 0.5);
+            }
+
+            #focus-exit:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            #focus-exit > svg {
+                width: 16px;
+                height: 16px;
+            }
+
+            /* === Calc suggestion highlight === */
+            .suggest.-calc {
+                font-family: var(--font-mono);
+                font-weight: 600;
+                color: rgba(180, 220, 255, 1);
+            }
+
+            /* === prefers-reduced-motion === */
+            @media (prefers-reduced-motion: reduce) {
+                *,
+                *::before,
+                *::after {
+                    animation-duration: 0.01ms !important;
+                    animation-iteration-count: 1 !important;
+                    transition-duration: 0.01ms !important;
+                    scroll-behavior: auto !important;
+                }
+
+                #pin > a:hover,
+                #pin > button:hover,
+                .pin-item > a:hover,
+                #tools > button:hover,
+                .tool-action:hover,
+                .task-remove:hover,
+                #pin > a:focus-visible,
+                #pin > button:focus-visible,
+                .pin-item > a:focus-visible,
+                #tools > button:focus-visible,
+                .tool-action:focus-visible,
+                .task-remove:focus-visible {
+                    transform: none !important;
+                }
+            }
+
+            /* === Playlist launcher === */
+            #playlist-launcher {
+                position: fixed;
+                bottom: max(20px, calc(20px + env(safe-area-inset-bottom)));
+                right: max(20px, calc(20px + env(safe-area-inset-right)));
+                z-index: 50;
+                width: 52px;
+                height: 52px;
+                padding: 0;
+                border-radius: 50%;
+                background-color: rgba(0, 0, 0, 0.28);
+                border: 1px solid var(--glass-border);
+                backdrop-filter: var(--glass-blur);
+                color: #fff;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                transition:
+                    transform 0.125s ease-out,
+                    background-color 0.125s ease-out,
+                    box-shadow 0.125s ease-out,
+                    opacity 0.3s ease-out;
+            }
+
+            #playlist-launcher:hover {
+                transform: scale(1.08);
+                background-color: rgba(0, 0, 0, 0.42);
+            }
+
+            #playlist-launcher:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: var(--accent-ring-offset);
+                transform: scale(1.08);
+            }
+
+            #playlist-launcher > svg {
+                width: 22px;
+                height: 22px;
+                pointer-events: none;
+            }
+
+            body.-focus-mode #playlist-launcher {
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            /* === Play/pause FAB === */
+            #video-toggle-fab {
+                position: fixed;
+                bottom: max(20px, calc(20px + env(safe-area-inset-bottom)));
+                right: max(84px, calc(84px + env(safe-area-inset-right)));
+                z-index: 50;
+                width: 44px;
+                height: 44px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: #fff;
+                background-color: rgba(0, 0, 0, 0.25);
+                border: 1px solid var(--glass-border);
+                backdrop-filter: var(--glass-blur);
+                border-radius: 50%;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+                cursor: pointer;
+                transition: opacity 0.3s ease-out, transform 0.12s ease-out, background-color 0.12s ease-out;
+                padding: 0;
+            }
+
+            #video-toggle-fab:hover {
+                transform: scale(1.06);
+                background-color: rgba(0, 0, 0, 0.35);
+            }
+
+            #video-toggle-fab:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 3px;
+            }
+
+            #video-toggle-fab > svg {
+                width: 20px;
+                height: 20px;
+            }
+
+            body.-focus-mode #video-toggle-fab {
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            /* === Playlist shade row === */
+            .playlist-shade-row {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 10px 20px 14px;
+                border-top: 1px solid var(--glass-border);
+            }
+
+            .playlist-shade-label {
+                font-size: 13px;
+                font-weight: 500;
+                color: var(--text-muted);
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+
+            @keyframes playlist-launcher-pulse {
+                0%   { transform: scale(1); }
+                40%  { transform: scale(1.18); }
+                70%  { transform: scale(0.96); }
+                100% { transform: scale(1); }
+            }
+
+            #playlist-launcher.-pulse {
+                animation: playlist-launcher-pulse 0.6s ease-out forwards;
+            }
+
+            .playlist-badge {
+                position: absolute;
+                top: -5px;
+                right: -5px;
+                min-width: 20px;
+                height: 20px;
+                padding: 0 4px;
+                border-radius: 10px;
+                background-color: var(--accent-ring);
+                color: #fff;
+                font-size: 10px;
+                font-weight: 700;
+                font-family: var(--font-mono);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                pointer-events: none;
+                line-height: 1;
+                border: 1px solid rgba(0,0,0,0.35);
+                letter-spacing: 0.02em;
+            }
+
+            .playlist-badge[hidden] {
+                display: none;
+            }
+
+            /* === Playlist modal === */
+            #playlist-modal {
+                position: fixed;
+                inset: 0;
+                z-index: 100;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: rgba(0, 0, 0, 0.5);
+                backdrop-filter: blur(6px);
+                padding: 16px;
+            }
+
+            #playlist-modal[hidden] {
+                display: none;
+            }
+
+            .playlist-dialog {
+                position: relative;
+                width: 100%;
+                max-width: 720px;
+                max-height: 80vh;
+                display: flex;
+                flex-direction: column;
+                color: #fff;
+                background: rgba(10, 12, 18, 0.88);
+                border: 1px solid var(--glass-border);
+                backdrop-filter: blur(28px) saturate(160%);
+                border-radius: var(--r-xl);
+                box-shadow: 0 12px 64px rgba(0, 0, 0, 0.6);
+                overflow: hidden;
+            }
+
+            .playlist-header {
+                flex-shrink: 0;
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 20px 20px 16px;
+                border-bottom: 1px solid var(--glass-border);
+            }
+
+            .playlist-title-group {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+
+            .playlist-title {
+                font-size: 17px;
+                font-weight: 600;
+                letter-spacing: 0.01em;
+            }
+
+            .playlist-subtitle {
+                font-size: 13px;
+                color: var(--text-muted);
+            }
+
+            .playlist-close {
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 28px;
+                height: 28px;
+                padding: 0;
+                color: var(--text-muted);
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 8px;
+                cursor: pointer;
+                transition:
+                    background-color 0.12s ease-out,
+                    color 0.12s ease-out;
+            }
+
+            .playlist-close:hover {
+                background: var(--surface-hover);
+                color: #fff;
+            }
+
+            .playlist-close:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+                color: #fff;
+            }
+
+            .playlist-close > svg {
+                width: 16px;
+                height: 16px;
+            }
+
+            .playlist-body {
+                flex: 1;
+                overflow-y: auto;
+                padding: 16px 20px;
+            }
+
+            .playlist-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+                gap: 12px;
+            }
+
+            /* Video card */
+            .pv-card {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                border-radius: var(--r-md);
+                border: 2px solid transparent;
+                background: rgba(255, 255, 255, 0.06);
+                overflow: hidden;
+                cursor: pointer;
+                transition:
+                    border-color 0.15s ease-out,
+                    background-color 0.15s ease-out,
+                    box-shadow 0.15s ease-out;
+                appearance: none;
+                padding: 0;
+                color: #fff;
+                text-align: left;
+            }
+
+            .pv-card:hover,
+            .pv-card:focus-visible {
+                background: rgba(255, 255, 255, 0.1);
+                border-color: rgba(255, 255, 255, 0.2);
+            }
+
+            .pv-card:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            .pv-card[aria-pressed="true"] {
+                border-color: var(--accent-ring);
+                background: rgba(120, 200, 255, 0.12);
+                box-shadow: 0 0 0 1px var(--accent-ring) inset;
+            }
+
+            .pv-card-preview {
+                width: 100%;
+                aspect-ratio: 16 / 9;
+                object-fit: cover;
+                background: rgba(0, 0, 0, 0.4);
+                display: block;
+                border-radius: 0;
+            }
+
+            .pv-card-label {
+                padding: 8px 10px;
+                font-size: 13px;
+                font-weight: 500;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                color: var(--text-muted);
+            }
+
+            .pv-card[aria-pressed="true"] .pv-card-label {
+                color: #fff;
+            }
+
+            /* Order badge (top-left) */
+            .pv-order-badge {
+                position: absolute;
+                top: 6px;
+                left: 6px;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: var(--accent-ring);
+                color: #fff;
+                font-size: 11px;
+                font-weight: 700;
+                font-family: var(--font-mono);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                pointer-events: none;
+                border: 1px solid rgba(0,0,0,0.3);
+                line-height: 1;
+            }
+
+            /* Delete badge (top-right) — for user files */
+            .pv-delete-btn {
+                position: absolute;
+                top: 6px;
+                right: 6px;
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                background: rgba(0, 0, 0, 0.6);
+                color: #fff;
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                opacity: 1;
+                transform: scale(1);
+                transition:
+                    background-color 0.12s ease-out,
+                    transform 0.12s ease-out;
+                z-index: 2;
+                padding: 0;
+                backdrop-filter: blur(6px);
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+            }
+
+            .pv-delete-btn > svg {
+                width: 12px;
+                height: 12px;
+            }
+
+            .pv-delete-btn:hover {
+                background-color: rgba(220, 50, 50, 0.85);
+                transform: scale(1.08);
+            }
+
+            .pv-delete-btn:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            /* Add tile */
+            .pv-add-tile {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                aspect-ratio: 16 / 9;
+                border-radius: var(--r-md);
+                border: 2px dashed var(--glass-border);
+                background: transparent;
+                color: var(--text-muted);
+                cursor: pointer;
+                transition:
+                    background-color 0.15s ease-out,
+                    border-color 0.15s ease-out,
+                    color 0.15s ease-out;
+                appearance: none;
+                padding: 0;
+                font-size: 13px;
+                font-weight: 500;
+                font-family: var(--font-ui);
+            }
+
+            .pv-add-tile:hover,
+            .pv-add-tile:focus-visible {
+                background: rgba(255,255,255,0.06);
+                border-color: rgba(255,255,255,0.35);
+                color: #fff;
+            }
+
+            .pv-add-tile:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            .pv-add-tile > svg {
+                width: 24px;
+                height: 24px;
+            }
+
+            /* Add tile wrapper to match grid card structure */
+            .pv-add-wrapper {
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Footer */
+            .playlist-footer {
+                flex-shrink: 0;
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 8px;
+                padding: 14px 20px;
+                border-top: 1px solid var(--glass-border);
+            }
+
+            .pl-btn {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                height: 38px;
+                padding: 0 16px;
+                border-radius: var(--r-md);
+                font-size: 14px;
+                font-weight: 500;
+                font-family: var(--font-ui);
+                cursor: pointer;
+                border: 1px solid transparent;
+                transition:
+                    background-color 0.12s ease-out,
+                    border-color 0.12s ease-out;
+                white-space: nowrap;
+            }
+
+            .pl-btn:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            .pl-btn-primary {
+                background: rgba(120, 200, 255, 0.25);
+                border-color: var(--accent-ring);
+                color: #fff;
+            }
+
+            .pl-btn-primary:hover {
+                background: rgba(120, 200, 255, 0.38);
+            }
+
+            .pl-btn-secondary {
+                background: rgba(255,255,255,0.07);
+                border-color: var(--glass-border);
+                color: var(--text-muted);
+            }
+
+            .pl-btn-secondary:hover {
+                background: rgba(255,255,255,0.12);
+                border-color: rgba(255,255,255,0.3);
+                color: #fff;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                #playlist-launcher.-pulse {
+                    animation: none !important;
+                }
+                .pv-card-preview {
+                    /* autoplay disabled via JS; static frame only */
+                }
+            }
+
+            /* === Ghost drag elements === */
+            .pin-ghost,
+            .task-ghost {
+                position: fixed;
+                pointer-events: none;
+                z-index: 9999;
+                opacity: 0.85;
+                transform: scale(1.08);
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+                transition: none;
+            }
+
+            .pin-drag-over {
+                outline: 2px dashed var(--accent-ring);
+                outline-offset: 4px;
+                border-radius: var(--r-lg);
+            }
+
+            .pin-dragging > * {
+                opacity: 0.4;
+            }
+
+            /* === Custom task checkbox === */
+            .task-check {
+                appearance: none;
+                -webkit-appearance: none;
+                width: 20px;
+                height: 20px;
+                border-radius: 6px;
+                border: 1.5px solid rgba(255, 255, 255, 0.4);
+                background-color: rgba(0, 0, 0, 0.15);
+                backdrop-filter: blur(4px);
+                cursor: pointer;
+                position: relative;
+                transition: border-color 0.15s ease, background-color 0.15s ease;
+                flex-shrink: 0;
+            }
+
+            .task-check:hover {
+                border-color: rgba(255, 255, 255, 0.7);
+            }
+
+            .task-check:checked {
+                background-color: var(--accent-ring);
+                border-color: var(--accent-ring);
+            }
+
+            .task-check:checked::after {
+                content: '';
+                position: absolute;
+                left: 6px;
+                top: 2px;
+                width: 5px;
+                height: 10px;
+                border: solid white;
+                border-width: 0 2px 2px 0;
+                transform: rotate(45deg);
+            }
+
+            .task-check:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .task-check {
+                    transition: none;
+                }
+            }
+
+            /* === Right column: Tasks + Note widgets === */
+            #right-column {
+                position: fixed;
+                top: max(20px, calc(20px + env(safe-area-inset-top)));
+                right: max(20px, calc(20px + env(safe-area-inset-right)));
+                z-index: 55;
+                width: 280px;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                max-height: calc(100vh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+                pointer-events: none;
+                transition: opacity 0.3s ease-out;
+            }
+
+            #right-column > * {
+                pointer-events: auto;
+            }
+
+            /* Focus mode hides the right column */
+            body.-focus-mode #right-column {
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s ease-out;
+            }
+
+            /* === Tasks floating widget === */
+            #tasks-widget,
+            #note-widget {
+                position: relative;
+                top: auto;
+                right: auto;
+                width: 100%;
+                color: #fff;
+                background-color: rgba(0, 0, 0, 0.22);
+                border: 1px solid var(--glass-border);
+                backdrop-filter: var(--glass-blur);
+                border-radius: var(--r-lg);
+                box-shadow:
+                    0 16px 48px rgba(0, 0, 0, 0.55),
+                    0 4px 16px rgba(0, 0, 0, 0.35),
+                    0 1px 2px rgba(0, 0, 0, 0.25);
+                overflow: hidden;
+                flex-shrink: 0;
+            }
+
+            .widget-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 10px 12px;
+                border-bottom: 1px solid var(--glass-border);
+                gap: 8px;
+            }
+
+            .widget-title {
+                font-size: 13px;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: var(--text-muted);
+                user-select: none;
+                text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+            }
+
+            .widget-header-actions {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+
+            .widget-add-btn,
+            .widget-collapse {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 24px;
+                height: 24px;
+                padding: 0;
+                color: var(--text-muted);
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 6px;
+                cursor: pointer;
+                transition: background-color 0.12s ease-out, color 0.12s ease-out;
+            }
+
+            .widget-add-btn:hover,
+            .widget-collapse:hover {
+                background-color: var(--surface-hover);
+                color: #fff;
+            }
+
+            .widget-add-btn:focus-visible,
+            .widget-collapse:focus-visible {
+                outline: 2px solid var(--accent-ring);
+                outline-offset: 2px;
+                color: #fff;
+            }
+
+            .widget-add-btn > svg,
+            .widget-collapse > svg {
+                width: 14px;
+                height: 14px;
+                transition: transform 0.2s ease-out;
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .widget-collapse > svg {
+                    transition: none;
+                }
+            }
+
+            .widget-body {
+                display: flex;
+                flex-direction: column;
+                max-height: 50vh;
+                overflow: hidden;
+            }
+
+            #tasks-widget.-collapsed .widget-body,
+            #note-widget.-collapsed .widget-body {
+                display: none;
+            }
+
+            #tasks-widget.-collapsed .widget-header,
+            #note-widget.-collapsed .widget-header {
+                border-bottom: 0;
+            }
+
+            #tasks-widget.-collapsed .widget-collapse > svg,
+            #note-widget.-collapsed .widget-collapse > svg {
+                transform: rotate(180deg);
+            }
+
+            .widget-task-list {
+                list-style: none;
+                margin: 0;
+                padding: 8px;
+                display: grid;
+                gap: 4px;
+                overflow-y: auto;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .widget-footer {
+                display: grid;
+                grid-template-columns: 1fr 36px;
+                gap: 6px;
+                padding: 8px;
+                border-top: 1px solid var(--glass-border);
+            }
+
+            .widget-task-input {
+                height: 36px;
+                font-size: 14px;
+                padding: 0 10px;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+            }
+
+            .widget-task-add-btn {
+                width: 36px;
+                height: 36px;
+                border-radius: var(--r-sm);
+            }
+
+            .widget-task-add-btn > svg {
+                width: 16px;
+                height: 16px;
+            }
+
+            /* === Note widget === */
+            #note-widget .widget-body {
+                padding: 8px;
+                max-height: none;
+            }
+
+            .note-widget-textarea {
+                width: 100%;
+                min-height: 120px;
+                max-height: 240px;
+                resize: vertical;
+                font-size: 14px;
+                line-height: 1.45;
+                padding: 10px 12px;
+                border-radius: var(--r-md);
+                background-color: rgba(0, 0, 0, 0.18);
+                border: 1px solid var(--glass-border);
+                color: #fff;
+                outline: none;
+                transition: border-color 0.12s ease-out;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+            }
+
+            .note-widget-textarea::placeholder {
+                color: rgba(255, 255, 255, 0.55);
+            }
+
+            .note-widget-textarea:focus {
+                border-color: rgba(255, 255, 255, 0.6);
+                outline: 2px solid var(--accent-ring);
+                outline-offset: var(--accent-ring-offset);
+            }
+        </style>
+        <script src="./main.js" defer></script>
+    </head>
+    <template id="t-suggest">
+        <a class="suggest"></a>
+    </template>
+
+    <template id="icon-sun">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+    </template>
+
+    <template id="icon-moon">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+    </template>
+
+    <template id="icon-cloud">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+        </svg>
+    </template>
+
+    <template id="icon-drizzle">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <line x1="8" y1="19" x2="8" y2="21"></line>
+            <line x1="8" y1="13" x2="8" y2="15"></line>
+            <line x1="16" y1="19" x2="16" y2="21"></line>
+            <line x1="16" y1="13" x2="16" y2="15"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="12" y1="15" x2="12" y2="17"></line>
+            <path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path>
+        </svg>
+    </template>
+
+    <template id="icon-rain">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <line x1="16" y1="13" x2="16" y2="21"></line>
+            <line x1="8" y1="13" x2="8" y2="21"></line>
+            <line x1="12" y1="15" x2="12" y2="23"></line>
+            <path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path>
+        </svg>
+    </template>
+
+    <template id="icon-lightning">
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path>
+            <polyline points="13 11 9 17 15 17 11 23"></polyline>
+        </svg>
+    </template>
+
+    <body id="opened">
+        <div id="overlay"></div>
+        <video id="bg" autoplay muted loop></video>
+
+        <!-- Right column: Tasks + Note widgets -->
+        <div id="right-column">
+            <!-- Tasks floating widget -->
+            <aside id="tasks-widget" aria-label="Tasks">
+                <div class="widget-header">
+                    <span class="widget-title">Tasks</span>
+                    <div class="widget-header-actions">
+                        <button class="widget-add-btn" type="button" aria-label="Add task" title="Add task">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                        </button>
+                        <button class="widget-collapse" type="button" aria-label="Collapse tasks" aria-expanded="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="18 15 12 9 6 15"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="widget-body">
+                    <ul id="widget-task-list" role="list" class="widget-task-list"></ul>
+                    <div class="widget-footer">
+                        <input
+                            id="widget-task-input"
+                            class="tool-input widget-task-input"
+                            placeholder="New task"
+                            autocomplete="off"
+                            type="text"
+                        />
+                        <button
+                            id="widget-task-add"
+                            class="tool-action widget-task-add-btn"
+                            title="Add task"
+                            aria-label="Add task"
+                            type="button"
+                        ></button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Note floating widget -->
+            <aside id="note-widget" aria-label="Quick note">
+                <div class="widget-header">
+                    <span class="widget-title">Note</span>
+                    <div class="widget-header-actions">
+                        <button class="widget-collapse" data-widget="note" type="button" aria-label="Collapse note" aria-expanded="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="18 15 12 9 6 15"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="widget-body">
+                    <textarea
+                        id="quick-note"
+                        class="tool-textarea note-widget-textarea"
+                        placeholder="Note"
+                        spellcheck="false"
+                    ></textarea>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Focus mode exit (#9) -->
+        <button
+            id="focus-exit"
+            type="button"
+            aria-label="Exit focus mode"
+        >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- Play/pause FAB -->
+        <button
+            id="video-toggle-fab"
+            type="button"
+            aria-label="Play or pause background video"
+            title="Play/Pause"
+        ></button>
+
+        <!-- Playlist launcher -->
+        <button
+            id="playlist-launcher"
+            type="button"
+            aria-label="Open video playlist"
+        >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="3" rx="1"></rect>
+                <rect x="2" y="11" width="20" height="3" rx="1"></rect>
+                <rect x="2" y="17" width="14" height="3" rx="1"></rect>
+                <polygon points="19 17 23 19.5 19 22 19 17"></polygon>
+            </svg>
+            <span class="playlist-badge" id="playlist-badge" hidden aria-live="off"></span>
+        </button>
+
+        <!-- Playlist editor modal -->
+        <div
+            id="playlist-modal"
+            hidden
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="playlist-modal-title"
+        >
+            <div class="playlist-dialog">
+                <div class="playlist-header">
+                    <div class="playlist-title-group">
+                        <span class="playlist-title" id="playlist-modal-title">Background videos</span>
+                        <span class="playlist-subtitle">Select videos to play in order. They loop automatically.</span>
+                    </div>
+                    <button class="playlist-close" type="button" aria-label="Close">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+                <div class="playlist-body -custom-scrollbar">
+                    <div class="playlist-grid" id="playlist-grid"></div>
+                </div>
+                <div class="playlist-shade-row">
+                    <label class="playlist-shade-label" for="bg-shade">Background shade</label>
+                    <input id="bg-shade" class="tool-range" aria-label="Background shade" type="range" min="0" max="0.45" step="0.01" />
+                </div>
+                <div class="playlist-footer">
+                    <button type="button" class="pl-btn pl-btn-secondary" id="pl-btn-restore-hidden" hidden>Restore hidden</button>
+                    <button type="button" class="pl-btn pl-btn-secondary" id="pl-btn-clear">Clear playlist</button>
+                    <button type="button" class="pl-btn pl-btn-secondary" id="pl-btn-cancel">Cancel</button>
+                    <button type="button" class="pl-btn pl-btn-primary" id="pl-btn-apply">Apply</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Keyboard shortcuts modal -->
+        <div id="shortcuts-modal" hidden role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title">
+            <div class="shortcuts-dialog">
+                <div class="shortcuts-header">
+                    <span class="shortcuts-title" id="shortcuts-modal-title">Keyboard Shortcuts</span>
+                    <button class="shortcuts-close" type="button" aria-label="Close shortcuts">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="shortcuts-section">
+                    <p class="shortcuts-section-title">Navigation</p>
+                    <div class="shortcuts-list">
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Focus search</span>
+                            <span class="shortcut-keys">
+                                <kbd>Ctrl</kbd><span class="sep">/</span><kbd>⌘</kbd><kbd>K</kbd>
+                                <span class="sep">or</span>
+                                <kbd>/</kbd>
+                            </span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Open this help</span>
+                            <span class="shortcut-keys"><kbd>?</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Close panels / modal</span>
+                            <span class="shortcut-keys"><kbd>Esc</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Open Nth pinned site</span>
+                            <span class="shortcut-keys"><kbd>1</kbd> – <kbd>9</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Toggle focus mode</span>
+                            <span class="shortcut-keys"><kbd>Ctrl</kbd><span class="sep">/</span><kbd>⌘</kbd><kbd>.</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Open video playlist</span>
+                            <span class="shortcut-keys"><kbd>V</kbd></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="shortcuts-section">
+                    <p class="shortcuts-section-title">Search Prefixes</p>
+                    <div class="shortcuts-list">
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">GitHub</span>
+                            <span class="shortcut-keys"><kbd>gh </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">YouTube</span>
+                            <span class="shortcut-keys"><kbd>yt </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Claude AI</span>
+                            <span class="shortcut-keys"><kbd>cl </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">ChatGPT</span>
+                            <span class="shortcut-keys"><kbd>gpt </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Perplexity</span>
+                            <span class="shortcut-keys"><kbd>ask </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Stack Overflow</span>
+                            <span class="shortcut-keys"><kbd>so </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">npm</span>
+                            <span class="shortcut-keys"><kbd>npm </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">MDN Web Docs</span>
+                            <span class="shortcut-keys"><kbd>mdn </kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Localhost port</span>
+                            <span class="shortcut-keys"><kbd>:3000</kbd></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="shortcuts-section">
+                    <p class="shortcuts-section-title">Interactions</p>
+                    <div class="shortcuts-list">
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Reorder pinned sites</span>
+                            <span class="shortcut-keys"><kbd>Drag</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Reorder pinned sites (keyboard)</span>
+                            <span class="shortcut-keys"><kbd>Alt</kbd><span class="sep">+</span><kbd>↑</kbd><span class="sep">/</span><kbd>↓</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Reorder tasks</span>
+                            <span class="shortcut-keys"><kbd>Drag</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Reorder tasks (keyboard)</span>
+                            <span class="shortcut-keys"><kbd>Alt</kbd><span class="sep">+</span><kbd>↑</kbd><span class="sep">/</span><kbd>↓</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Edit / remove pinned site</span>
+                            <span class="shortcut-keys"><kbd>Long press</kbd></span>
+                        </div>
+                        <div class="shortcut-row">
+                            <span class="shortcut-desc">Tasks widget</span>
+                            <span class="shortcut-keys"><kbd>Top right</kbd></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <main id="app">
+            <p id="greeting"></p>
+            <h1 id="time">
+                <span id="hour">9</span>:<span id="minute">41</span>
+            </h1>
+
+            <button id="status">
+                <div class="status" title="temperature">
+                    <div id="weather-icon">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"
+                            ></path>
+                        </svg>
+                    </div>
+                    <span id="temperature">-</span>°
+                </div>
+
+                <div class="status" title="rain forecast">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="p-0.5"
+                    >
+                        <path
+                            d="M23 12a11.05 11.05 0 0 0-22 0zm-5 7a3 3 0 0 1-6 0v-7"
+                        ></path>
+                    </svg>
+                    <span id="rain">-</span>%
+                </div>
+
+                <div class="status" title="uv index">
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="p-0.5"
+                    >
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line
+                            x1="18.36"
+                            y1="18.36"
+                            x2="19.78"
+                            y2="19.78"
+                        ></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <span id="uv-index">-</span>
+                </div>
+            </button>
+
+            <div id="engine">
+                <form id="search">
+                    <div class="input-search-element">
+                        <div
+                            class="input-search-element-inner transition"
+                            id="search-icon"
+                        >
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="24"
+                                height="24"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="3"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="icon"
+                            >
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line
+                                    x1="21"
+                                    y1="21"
+                                    x2="16.65"
+                                    y2="16.65"
+                                ></line>
+                            </svg>
+                        </div>
+                        <div
+                            class="input-search-element-inner transition fade-out-down"
+                            id="search-icon-override"
+                        ></div>
+                    </div>
+                    <input
+                        id="search-value"
+                        autocomplete="off"
+                        autocorrect="off"
+                        class="input"
+                        placeholder="Search"
+                        type="text"
+                        autofocus
+                    />
+                    <span id="search-kbd-hint" aria-hidden="true"></span>
+                    <button id="search-submit" class="submit" aria-label="Search">
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            class="feather feather-send"
+                        >
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon
+                                points="22 2 15 22 11 13 2 9 22 2"
+                            ></polygon>
+                        </svg>
+                    </button>
+                </form>
+
+                <section id="suggestion"></section>
+
+                <div id="shortcuts">
+                    <section id="pin"></section>
+
+                    <section id="tools">
+                        <button
+                            id="tool-settings"
+                            data-tool-view="settings"
+                            title="Settings"
+                            aria-label="Settings"
+                            type="button"
+                        ></button>
+                    </section>
+
+                    <section id="quick-panel">
+                        <div class="quick-view" data-view-panel="settings">
+                            <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+                                <button type="button" class="settings-tab" role="tab" data-settings-tab="icon" aria-selected="true">Icon</button>
+                                <button type="button" class="settings-tab" role="tab" data-settings-tab="search" aria-selected="false">Search</button>
+                                <button type="button" class="settings-tab" role="tab" data-settings-tab="profile" aria-selected="false">Profile</button>
+                                <button type="button" class="settings-tab" role="tab" data-settings-tab="data" aria-selected="false">Data</button>
+                            </div>
+
+                            <div class="settings-section -active" data-settings-section="icon">
+                                <div class="quick-row">
+                                    <input
+                                        id="tab-icon-value"
+                                        class="tool-input"
+                                        placeholder="CM, *, ./icon.png"
+                                        autocomplete="off"
+                                        type="text"
+                                    />
+                                    <button
+                                        id="tab-icon-apply"
+                                        class="tool-action"
+                                        title="Apply"
+                                        aria-label="Apply"
+                                        type="button"
+                                    ></button>
+                                </div>
+                                <div class="quick-actions">
+                                    <div
+                                        id="tab-icon-preview"
+                                        class="icon-preview"
+                                    ></div>
+                                    <button
+                                        id="tab-icon-reset"
+                                        class="tool-action"
+                                        title="Reset icon"
+                                        aria-label="Reset icon"
+                                        type="button"
+                                    ></button>
+                                </div>
+                            </div>
+
+                            <div class="settings-section" data-settings-section="search">
+                                <select
+                                    id="search-engine"
+                                    class="tool-select"
+                                    aria-label="Default search engine"
+                                >
+                                    <option value="google">Google</option>
+                                    <option value="naver">Naver</option>
+                                </select>
+                            </div>
+
+                            <div class="settings-section" data-settings-section="profile">
+                                <input
+                                    id="profile-name"
+                                    class="tool-input"
+                                    placeholder="e.g. Hoyoung"
+                                    autocomplete="off"
+                                    type="text"
+                                    aria-label="Your name for greeting"
+                                />
+                            </div>
+
+                            <div class="settings-section" data-settings-section="data">
+                                <div class="settings-actions">
+                                    <button
+                                        id="settings-export"
+                                        class="tool-action-labeled"
+                                        type="button"
+                                        aria-label="Export settings"
+                                        title="Export settings"
+                                    >
+                                        Export
+                                    </button>
+                                    <button
+                                        id="settings-import"
+                                        class="tool-action-labeled"
+                                        type="button"
+                                        aria-label="Import settings"
+                                        title="Import settings"
+                                    >
+                                        Import
+                                    </button>
+                                </div>
+                                <p style="font-size:12px; color: var(--text-subtle); margin: 2px 0 0; padding: 0 2px;">Local video files are not included in exports.</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </body>
+</html>

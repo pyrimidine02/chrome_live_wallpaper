@@ -1,0 +1,16 @@
+{
+    "manifest_version": 3,
+    "name": "chrome_live_wallpaper",
+    "short_name": "live_wallpaper",
+    "version": "0.0.1",
+    "description": "Custom new tab page.",
+    "chrome_url_overrides": {
+        "newtab": "index.html"
+    },
+    "permissions": ["geolocation"],
+    "host_permissions": [
+        "https://api.open-meteo.com/*",
+        "https://www.google.com/*",
+        "https://ac.search.naver.com/*"
+    ]
+}
